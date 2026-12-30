@@ -29,12 +29,12 @@ function region() {
 }
 const fit = () => { if (scene) { scene.tail = 'peek' in body.dataset ? 60 : 0; scene.resize(...size(), region(), devicePixelRatio || 1); } };
 
-let job = 0;
+let job = 0, prime; // prime: chờ nạp xong chương trình vẽ
 async function show(letter) { // đưa một lá thư vào cảnh, chờ đúng nét chữ tải xong
   const mine = ++job; shown = letter;
   try { await loadHand(letter.hand); } catch { /* dùng chữ dự phòng */ }
   if (mine !== job) return false;
-  if (scene) scene.setLetter(letter); else flat();
+  if (scene) { scene.setLetter(letter); await prime; if (mine !== job) return false; if (!stage.classList.contains('on')) scene.frame(0); } else flat(); // vẽ xong hình đầu rồi mới hiện
   stage.classList.add('on'); return true;
 }
 function flat() { // máy không có WebGL: ấn vào phong bì phẳng thì hiện tờ thư phẳng
@@ -57,13 +57,13 @@ function hear(a, b) { // kêu đúng lúc theo chuyển động mở thư
 // ---------- chuyển màn ----------
 function go(next, peek = false) { view = body.dataset.view = next; peek ? (body.dataset.peek = '') : delete body.dataset.peek; stage.tabIndex = next === 'write' ? -1 : 0; fit(); }
 let kept; // thư lấy về theo mã ngắn
-async function fetchLetter(id) { try { const r = await fetch(`/api/thu/${id}`); return r.ok ? decode(await r.text()) : null; } catch { return null; } }
+async function fetchLetter(id) { try { const r = await (window.thuSom || fetch(`/api/thu/${id}`)); window.thuSom = null; return r.ok ? decode(await r.text()) : null; } catch { return null; } }
 async function shorten(code) { // gửi thư lên kho, nhận mã ngắn; kho không trả lời thì dùng link dài, vẫn mở được
   try { const r = await fetch('/api/thu', { method: 'POST', body: code, headers: { 'content-type': 'text/plain' } }); if (r.status === 201) { const id = await r.text(); if (/^[2-9a-zA-Z]{8}$/.test(id)) return BASE + id; } } catch { /* mất mạng */ }
   return `${BASE}#${code}`;
 }
 async function route() {
-  const h = location.hash.slice(1); if (ID && !h && kept === undefined) { go('read'); kept = await fetchLetter(ID); }
+  const h = location.hash.slice(1); if (ID && !h && kept === undefined) { go('read'); kept = await soon; }
   const l = decode(h) || (h ? null : kept);
   if (LETTER_HOST && !l) { // miền phụ chỉ để mở thư
     if ((!h && !ID) || h === 'viet') { location.replace(`https://${MAIN}/`); return; }
@@ -149,5 +149,7 @@ addEventListener('keydown', (e) => {
 // Tự chuyển màn thay vì để trình duyệt theo link, để chạy đúng cả khi trang bị nhúng trong khung khác.
 document.addEventListener('click', (e) => { const a = e.target.closest?.('a[href^="#"]'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); nav(a.getAttribute('href').slice(1)); });
 addEventListener('hashchange', route); document.addEventListener('visibilitychange', () => sound.pause(document.hidden)); addEventListener('resize', fit); window.visualViewport?.addEventListener('resize', fit); if (window.ResizeObserver) new ResizeObserver(fit).observe(stage); wide.addEventListener('change', fit); document.fonts.ready.then(fit);
-try { const { LetterScene } = await import('./scene.js'); scene = new LetterScene(stage, { calm, lite: matchMedia('(pointer: coarse)').matches }); scene.onStep = hear; } catch (e) { console.warn('Không dựng được 3D, chuyển sang bản phẳng.', e); scene = null; }
-await route(); scene?.run();
+// Tải thư và nét chữ song song với phần 3D, không chờ nhau.
+const soon = ID && !location.hash ? fetchLetter(ID) : null, first = decode(location.hash.slice(1)); (soon || Promise.resolve(first)).then((l) => loadHand((l || FIRST).hand)).catch(() => {});
+try { const { LetterScene } = await import('./scene.js'); scene = new LetterScene(stage, { calm, lite: matchMedia('(pointer: coarse)').matches }); scene.onStep = hear; fit(); scene.setLetter(normalize(EMPTY)); prime = scene.ready(); } catch (e) { console.warn('Không dựng được 3D, chuyển sang bản phẳng.', e); scene = null; }
+await route(); scene?.run(); scene?.warm(); setTimeout(() => sound.prep(), 300);

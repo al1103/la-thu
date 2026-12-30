@@ -37,6 +37,8 @@ Nội dung thư nằm trong kho KV `THU` của tài khoản Cloudflare, dạng n
 - `public/js/ornament.js` hoa văn, huy hiệu, bản đồ sao
 - `public/js/props.js` đĩa thiên văn, chìa khoá, con dấu, kính lúp, bụi vàng, lông vũ
 - `public/js/sound.js` nhạc hộp nhạc (tự soạn) và tiếng giấy, tạo bằng mã, không dùng file thu âm
+- `public/js/sound-work.js` tạo sẵn các tiếng ở luồng riêng để lúc giấy mở không khựng
+- `public/_headers` thời gian trình duyệt được giữ phông và thư viện
 - `public/js/app.js` giao diện
 
 ## Bản quyền

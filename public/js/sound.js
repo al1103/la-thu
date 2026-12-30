@@ -79,29 +79,45 @@ export const FX = {
 export const cues = (creases, crease) => [[0.02, 'lift', 0.5], [0.235, 'crack', 0.8], [0.27, 'flap', 0.7], [0.4, 'slide', 0.62], ...Array.from({ length: creases }, (_, i) => [crease(i), i % 2 ? 'fold2' : 'fold1', i < 3 ? 0.75 : 0.5])];
 
 // ---------- phát ----------
+const RATE = 44100;
 export class Sound {
+  prep() { // gọi khi trang đã hiện: tạo sẵn mọi tiếng ở luồng riêng, trước khi có ai ấn
+    if (this.work || this.raw) return; this.raw = {};
+    try {
+      const w = (this.work = new Worker(new URL('./sound-work.js', import.meta.url), { type: 'module' }));
+      w.onmessage = ({ data: { key, d } }) => { if (key === 'end') { w.terminate(); return; } this.raw[key] = d; if (key === 'room') this.hall(); };
+      w.onerror = () => { this.work = null; this.hall(); }; w.postMessage(RATE);
+    } catch { this.work = null; }
+  }
   start() { // chỉ gọi được từ một cú chạm, trình duyệt mới cho kêu
     if (this.dead) return;
     try {
       if (!this.ac) {
-        const AC = window.AudioContext || window.webkitAudioContext, ac = (this.ac = new AC()), sr = ac.sampleRate; this.bufs = {}; this.song = score();
+        this.prep(); const AC = window.AudioContext || window.webkitAudioContext; let ac; try { ac = new AC({ sampleRate: RATE }); } catch { ac = new AC(); }
+        this.ac = ac; this.bufs = {}; this.song = score();
         this.out = ac.createDynamicsCompressor(); this.out.threshold.value = -14; this.out.ratio.value = 3; this.out.connect(ac.destination);
         this.fx = ac.createGain(); this.fx.gain.value = 1.15; this.fx.connect(this.out);
-        const [l, r] = room(sr), ir = ac.createBuffer(2, l.length, sr); ir.copyToChannel(l, 0); ir.copyToChannel(r, 1);
-        this.verb = ac.createConvolver(); this.verb.normalize = false; this.verb.buffer = ir; const wet = ac.createGain(); wet.gain.value = 0.42; this.verb.connect(wet).connect(this.out);
+        this.verb = ac.createConvolver(); this.verb.normalize = false; const wet = ac.createGain(); wet.gain.value = 0.42; this.verb.connect(wet).connect(this.out); this.hall();
       }
       this.ac.resume?.();
     } catch { this.dead = true; }
   }
-  buf(key, make) { const { ac, bufs } = this; return (bufs[key] ??= (() => { const d = make(ac.sampleRate), b = ac.createBuffer(1, d.length, ac.sampleRate); b.copyToChannel(d, 0); return b; })()); }
-  play(name, gain) { if (!this.ac || this.dead) return; const s = this.ac.createBufferSource(), g = this.ac.createGain(); s.buffer = this.buf(name, FX[name]); s.playbackRate.value = 0.94 + Math.random() * 0.12; g.gain.value = gain; s.connect(g).connect(this.fx); s.start(); }
+  hall() { // gắn tiếng vang khi đã có
+    const { ac, verb } = this; if (!ac || !verb || this.echo) return; const d = this.raw?.room || (this.work ? null : room(RATE)); if (!d) return;
+    this.echo = true; const ir = ac.createBuffer(2, d[0].length, ac.sampleRate); d.forEach((v, c) => ir.copyToChannel(v, c)); verb.buffer = ir;
+  }
+  buf(key, make) { // luồng riêng chưa làm xong tiếng này thì trả về null, bỏ qua chứ không bắt hình đứng chờ
+    const { ac, bufs } = this; if (bufs[key]) return bufs[key]; const d = this.raw?.[key]?.[0] || (this.work ? null : make(RATE)); if (!d) return null;
+    const b = ac.createBuffer(1, d.length, RATE); b.copyToChannel(d, 0); if (this.raw) delete this.raw[key]; return (bufs[key] = b);
+  }
+  play(name, gain) { if (!this.ac || this.dead) return; const b = this.buf(name, FX[name]); if (!b) return; const s = this.ac.createBufferSource(), g = this.ac.createGain(); s.buffer = b; s.playbackRate.value = 0.94 + Math.random() * 0.12; g.gain.value = gain; s.connect(g).connect(this.fx); s.start(); }
   music(on) {
     if (!this.ac || this.dead) return; const { ac } = this, now = ac.currentTime;
     if (this.bus) { const b = this.bus; clearInterval(this.timer); b.gain.cancelScheduledValues(now); b.gain.setTargetAtTime(0, now, 0.35); setTimeout(() => b.disconnect(), 2500); this.bus = null; }
     if (!on) return;
     const bus = (this.bus = ac.createGain()); bus.gain.value = 0.34; bus.connect(this.out); bus.connect(this.verb);
     let i = 0, base = now + 0.15; const { notes, length } = this.song;
-    const feed = () => { while (base + notes[i][0] < ac.currentTime + 0.7) { const [t, m, v, kind] = notes[i], s = ac.createBufferSource(), g = ac.createGain(); s.buffer = kind ? this.buf(`p${m}`, (sr) => pad(sr, m)) : this.buf(`n${m}`, (sr) => tine(sr, m)); g.gain.value = v; s.connect(g).connect(bus); s.start(Math.max(ac.currentTime, base + t)); if (++i === notes.length) { i = 0; base += length; } } };
+    const feed = () => { while (base + notes[i][0] < ac.currentTime + 0.7) { const [t, m, v, kind] = notes[i], b = kind ? this.buf(`p${m}`, (sr) => pad(sr, m)) : this.buf(`n${m}`, (sr) => tine(sr, m)); if (b) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = v; s.connect(g).connect(bus); s.start(Math.max(ac.currentTime, base + t)); } if (++i === notes.length) { i = 0; base += length; } } };
     feed(); this.timer = setInterval(feed, 200);
   }
   pause(hidden) { if (this.ac && !this.dead) hidden ? this.ac.suspend?.() : this.ac.resume?.(); }

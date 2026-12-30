@@ -14,11 +14,11 @@ export default {
       if (request.headers.get('origin') !== url.origin) return say('không nhận', 403);
       if (+request.headers.get('content-length') > 9100) return say('thư dài quá', 413);
       const code = await request.text(); if (!CODE.test(code)) return say('thư không hợp lệ', 400);
-      let id = makeId(); while (await env.THU.get(id)) id = makeId();
+      const id = makeId(); // 56^8 mã, không lo trùng; hỏi kho trước sẽ khiến kho nhớ là "chưa có" trong một phút
       await env.THU.put(id, code); return say(id, 201);
     }
     const id = url.pathname.slice('/api/thu/'.length);
-    if (request.method === 'GET' && url.pathname.startsWith('/api/thu/') && ID.test(id)) { const code = await env.THU.get(id); return code ? say(code) : say('không có thư này', 404); }
+    if (request.method === 'GET' && url.pathname.startsWith('/api/thu/') && ID.test(id)) { const code = await env.THU.get(id, { cacheTtl: 300 }); return code ? say(code) : say('không có thư này', 404); }
     return say('không có', 404);
   },
 };

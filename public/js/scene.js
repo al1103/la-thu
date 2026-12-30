@@ -134,7 +134,7 @@ export class LetterScene {
     }
     swap(this.mInk, drawLetter(letter, plan, n, this.maxTex, this.lite ? 0.85 : 1)); this.props.glass.uniforms.map.value = this.mInk.map;
     if (this.panels !== n || this.builtRows !== plan.rows) { this.panels = n; this.builtRows = plan.rows; swap(this.mBlank, paperSheet(plan.rows, 0.5, true).c); this.paperMesh(); }
-    this.measure(); if (this.vw && !this.warmed) this.warm(); else if (this.vw) this.renderer.initTexture(this.mInk.map); this.poke();
+    this.measure(); if (this.vw) this.renderer.initTexture(this.mInk.map); this.poke();
   }
 
   paperMesh() { // lưới dày ở nếp gấp, thưa ở giữa
@@ -224,24 +224,36 @@ export class LetterScene {
 
   frame(dt) { // trả về true nếu cần vẽ tiếp
     let busy = false; dt = Math.min(dt, 0.05);
-    if (this.t !== this.goal) { const sp = ((this.speed || 1) * (this.goal > this.t && this.t < 0.2 ? 1.9 : 1)) / (this.goal > this.t ? OPEN_S : CLOSE_S), d = this.goal - this.t; const was = this.t; this.t = Math.abs(d) <= sp * dt ? this.goal : this.t + Math.sign(d) * sp * dt; busy = true; this.onStep?.(was, this.t); if (this.t === this.goal) this.onChange(this.t); }
+    if (this.t !== this.goal) { const sp = ((this.speed || 1) * (this.goal > this.t ? lerp(1.9, 1, seg(this.t, 0.08, 0.34)) : 1)) / (this.goal > this.t ? OPEN_S : CLOSE_S), d = this.goal - this.t; const was = this.t; this.t = Math.abs(d) <= sp * dt ? this.goal : this.t + Math.sign(d) * sp * dt; busy = true; this.onStep?.(was, this.t); if (this.t === this.goal) this.onChange(this.t); }
     const ds = this.scrollGoal - this.scroll; if (Math.abs(ds) > 0.3) { this.scroll += ds * (1 - Math.exp(-dt * 16)); busy = true; } else if (ds) { this.scroll = this.scrollGoal; busy = true; }
     const still = this.t > 0.97 && this.t === this.goal; if (still && this.air > 0) this.air -= dt; // mở xong thì thư còn đung đưa một phút rồi mới nghỉ
     const want = this.calm || (this.quality === 0 && still) || (still && this.air <= 0) ? 0 : 1; this.sway = clamp(this.sway + (want ? 1 : -1) * dt * 0.5); if (this.sway > 0) { this.time += dt * this.sway; busy = true; }
     this.look.lerp(this.lookGoal, 1 - Math.exp(-dt * 5)); if (!this.calm && this.t < 0.2 && this.look.distanceTo(this.lookGoal) > 0.002) busy = true;
     const D = this.dust; if (this.glow > 0) this.glow -= dt; const want2 = this.calm || this.quality === 0 ? 0 : this.t < 0.02 ? 0.55 : clamp(this.glow / 2) * 1; D.power += clamp(want2 - D.power, -dt * 0.7, dt * 0.9); const F = this.feathers, wantB = this.calm || this.quality === 0 ? 0 : clamp((this.glow - 7) / 2) * seg(this.t, 0.3, 0.42), wantF = this.calm || this.quality === 0 ? 0 : this.t < 0.02 ? 0.4 : clamp((this.glow - 6.5) / 2); D.burst += clamp(wantB - D.burst, -dt * 0.5, dt * 1.4); F.power += clamp(wantF - F.power, -dt * 0.4, dt * 0.5);
     const mild = !this.calm && (D.power > 0.01 || F.power > 0.01 || this.sway > 0); this.wait = busy ? 0 : this.wait + dt; // chỉ còn bụi bay thì vẽ khoảng 30 hình mỗi giây cho đỡ tốn pin
-    if (busy || this.dirty || (mild && this.wait > 0.03)) { this.setRatio(); if (this.lite) { this.renderer.shadowMap.autoUpdate = false; if ((this.beat = !this.beat) || !busy) this.renderer.shadowMap.needsUpdate = true; } this.pose(); { const st = busy ? dt : this.wait, [cx, cy] = this.dustAt; D.step(st, ...this.dustAt); F.step(st, cx, cy, Math.min(2.7, (this.region.w / 2 / this.ppu) * 0.9), this.region.h / 2 / this.ppu); } this.renderer.render(this.scene, this.camera); this.dirty = false; this.wait = 0; }
+    if (busy || this.dirty || (mild && this.wait > 0.03)) { this.setRatio(); if (this.lite) { this.renderer.shadowMap.autoUpdate = false; if ((this.beat = !this.beat) || !busy || this.t !== this.goal) this.renderer.shadowMap.needsUpdate = true; } this.pose(); { const st = busy ? dt : this.wait, [cx, cy] = this.dustAt; D.step(st, ...this.dustAt); F.step(st, cx, cy, Math.min(2.7, (this.region.w / 2 / this.ppu) * 0.9), this.region.h / 2 / this.ppu); } this.renderer.render(this.scene, this.camera); this.dirty = false; this.wait = 0; }
     return busy || mild;
   }
-  // Điện thoại: bóng đổ chỉ tính lại cách một hình (xem frame).
-  setRatio() { // giữ nguyên một độ nét suốt, vì đổi cỡ khung giữa chừng làm hình khựng lại
-    const top = [1.2, 1.6, 2][this.quality], r = this.fixedRatio ?? Math.min(this.dpr, top), key = `${this.vw}x${this.vh}@${r}`; if (key === this.sharp) return; this.sharp = key; this.renderer.setPixelRatio(r); this.renderer.setSize(this.vw, this.vh, false);
+  // Điện thoại: lúc đứng yên bóng đổ tính lại cách một hình, lúc giấy đang mở thì hình nào cũng tính để bóng không giật.
+  setRatio() { // điện thoại vẽ nhẹ hơn lúc giấy bay, mở xong mới lên độ nét cao cho dễ đọc; đổi đúng lúc hình đã dừng
+    if (this.t === 1) this.crisp = true; else if (this.t === 0) this.crisp = false;
+    const top = (this.lite && !this.crisp ? [1.1, 1.35, 1.6] : [1.2, 1.6, 2])[this.quality], r = this.fixedRatio ?? Math.min(this.dpr, top), key = `${this.vw}x${this.vh}@${r}`; if (key === this.sharp) return; this.sharp = key; this.renderer.setPixelRatio(r); this.renderer.setSize(this.vw, this.vh, false);
   }
   setSlower() { if (this.quality > 0) { this.quality--; if (this.quality === 0) { this.sun.shadow.mapSize.setScalar(1024); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; } this.poke(); } }
-  warm() { // vẽ nháp các cảnh trước khi hiện, để lúc ấn mở không phải khựng lại chờ nạp hình
-    const { t, goal } = this; for (const k of [0.6, 1, t]) { this.t = this.goal = k; this.dust.power = this.dust.burst = this.feathers.power = 1; this.setRatio(); this.pose(); this.dust.step(0, ...this.dustAt); this.feathers.step(0, 0, 0, 2, 3); this.renderer.render(this.scene, this.camera); }
-    this.t = t; this.goal = goal; this.dust.power = this.dust.burst = this.feathers.power = 0; this.warmed = true; this.dirty = true;
+  // Nạp chương trình vẽ ở luồng phụ trong lúc chờ tải thư, để trang hiện sớm và không đứng hình.
+  async ready() {
+    if (!this.vw) return; this.setRatio(); this.pose();
+    try { await Promise.race([this.renderer.compileAsync(this.scene, this.camera), new Promise((ok) => setTimeout(ok, 3000))]); } catch { /* lúc vẽ sẽ nạp sau */ }
+  }
+  warm(steps = [0.6, 1]) { // hiện phong bì xong mới vẽ nháp các cảnh sau, từng cảnh một, để lúc ấn mở không khựng
+    if (this.warmed) return; this.warmed = true;
+    const next = () => {
+      const k = steps.shift(); if (k === undefined || this.t || this.goal) return; // đã ấn mở rồi thì thôi
+      const { dust: D, feathers: F } = this, was = [D.power, D.burst, F.power], draw = (t) => { this.t = this.goal = t; this.pose(); this.renderer.render(this.scene, this.camera); };
+      if (this.lite) this.renderer.shadowMap.needsUpdate = true; D.power = D.burst = F.power = 1; D.step(0, ...this.dustAt); F.step(0, 0, 0, 2, 3); draw(k);
+      [D.power, D.burst, F.power] = was; D.step(0, ...this.dustAt); if (this.lite) this.renderer.shadowMap.needsUpdate = true; draw(0); this.dirty = true; setTimeout(next, 200); // trả lại cảnh đóng ngay trong cùng một nhịp
+    };
+    setTimeout(next, 700);
   }
 
   run() { // chạy theo nhịp màn hình; tự nghỉ khi không còn gì chuyển động
