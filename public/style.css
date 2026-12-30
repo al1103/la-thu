@@ -42,17 +42,18 @@ textarea{resize:none;flex:none}
 .hands label{position:relative;padding:4px 12px;border:2px solid var(--rule);border-radius:8px;background:#fffaf0;overflow:hidden;cursor:pointer}
 .hands b{display:block;overflow:hidden;font-weight:400;height:46px;line-height:46px;white-space:nowrap}
 .dots{display:flex;justify-content:space-between;gap:12px;flex:none}
-.dots>div{display:flex;gap:6px}
-.dots label{position:relative;display:grid;place-items:center;flex:0 1 44px;height:44px;border:2px solid transparent;border-radius:8px;cursor:pointer}
-.dots i{width:min(30px,86%);height:21px;border-radius:3px;border:1px solid rgba(60,30,0,.4)}
-#inks i{width:26px;max-width:86%;height:26px;border-radius:50%;border:0}
+.dots>div{display:flex;gap:6px;flex:1 1 0;min-width:0}
+.dots>div+div{justify-content:flex-end}
+.dots label{position:relative;display:grid;place-items:center;flex:0 1 44px;min-width:0;height:44px;border:2px solid transparent;border-radius:8px;cursor:pointer}
+.dots i{width:86%;max-width:30px;height:21px;border-radius:3px;border:1px solid rgba(60,30,0,.4)}
+#inks i{max-width:26px;height:26px;border-radius:50%;border:0}
 input[type=radio]{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
 label:has(input:checked){border-color:var(--ink)}
 label:has(input:focus-visible){outline:3px solid var(--ink);outline-offset:2px}
 #flat{position:fixed;inset:0;overflow:auto;padding:24px 16px;display:grid;justify-items:center;align-items:safe center;cursor:pointer}#flat canvas{width:min(100%,640px);height:auto;box-shadow:0 8px 30px rgba(80,40,0,.4)}
 @media(max-width:899px){
   .panel{width:auto;left:0}
-  .dots{gap:8px}.dots>div{gap:3px;flex:1}.dots>div+div{justify-content:flex-end}
+  .dots{gap:8px}.dots>div{gap:3px}
   .fields{padding-inline:18px}.panel footer{padding-inline:18px}
   [data-view=sent] .panel{top:auto;border-radius:16px 16px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.5)}
   [data-view=sent] .fields{flex:none}
@@ -62,3 +63,4 @@ label:has(input:focus-visible){outline:3px solid var(--ink);outline-offset:2px}
 @media(min-width:900px){#b-peek{display:none}}
 @media(prefers-reduced-motion:reduce){#stage{transition:none}}
 @media(max-height:480px) and (max-width:899px){.fields{padding-top:16px;padding-right:64px}[data-view=sent] .panel{left:auto;right:0;top:0;width:min(360px,46vw);border-radius:0}[data-view=home] #b-create{bottom:12px}}
+@media(max-width:359px){.hands label{padding-inline:8px}.hands b{zoom:.8;height:58px;line-height:58px!important}}
