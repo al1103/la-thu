@@ -10,7 +10,7 @@
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://zilongdev.tech/og.jpg">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<script>/* Hỏi thư ngay từ đầu, không chờ phần 3D tải xong. */ (function(){var m=/^\/([2-9a-zA-Z]{8})$/.exec(location.pathname);if(m&&!location.hash)window.thuSom=fetch("/api/thu/"+m[1]);document.documentElement.className=location.hash=="#viet"?"viet":m||location.hash||location.hostname.indexOf("thu.")==0?"thu":""})()</script>
+<script>/* Hỏi thư ngay từ đầu, không chờ phần 3D tải xong. */ (function(){var m=/^\/([2-9a-zA-Z]{8})$/.exec(location.pathname);if(m&&!location.hash)window.thuSom=fetch("/api/thu/"+m[1]);document.documentElement.className=location.hash=="#viet"?"viet":m||location.hash||location.hostname.split(".").length>2?"thu":""})()</script>
 <link rel="stylesheet" href="style.css">
 <link rel="preload" href="fonts/tieu-de.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="modulepreload" href="js/app.js">

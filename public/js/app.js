@@ -1,11 +1,11 @@
 import { encode, decode, normalize, today, HANDS, INKS, ENVELOPES, FIRST } from './codec.js';
 import { HAND, INK, ENV, loadHand, layout, drawLetter, drawFront } from './paper.js';
-import { MAIN, LETTERS } from './config.js';
+import { MAIN, LETTERS, OLD } from './config.js';
 import { Sound, cues } from './sound.js';
 
 const $ = (id) => document.getElementById(id), body = document.body, stage = $('stage'), host = location.hostname;
 const EMPTY = { to: '', from: '', body: '', ...FIRST };
-const LETTER_HOST = host === LETTERS;
+const LETTER_HOST = host === LETTERS || OLD.includes(host);
 // Chạy thử trên máy (localhost) thì link trỏ về chính trang đang mở; còn lại luôn trỏ về miền phụ.
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(host), BASE = LOCAL ? `${location.origin}/` : `https://${LETTERS}/`;
 const ID = /^\/([2-9a-zA-Z]{8})$/.exec(location.pathname)?.[1]; // link ngắn: tên miền phụ / mã 8 ký tự

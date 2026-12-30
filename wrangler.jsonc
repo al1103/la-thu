@@ -9,6 +9,7 @@
   "kv_namespaces": [{ "binding": "THU" }],
   "routes": [
     { "pattern": "zilongdev.tech", "custom_domain": true },
-    { "pattern": "thu.zilongdev.tech", "custom_domain": true }
+    { "pattern": "foryou.zilongdev.tech", "custom_domain": true },
+    { "pattern": "thu.zilongdev.tech", "custom_domain": true } // tên cũ, giữ để link đã gửi vẫn mở được
   ]
 }

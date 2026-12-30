@@ -3,17 +3,18 @@
 Trang tĩnh, kèm một Worker nhỏ để có link ngắn. Không cần bước build.
 
 - `zilongdev.tech`: chỉ để tạo thư
-- `thu.zilongdev.tech/k7Qm2xPa`: một lá thư, chỉ có phong bì để ấn, không có chữ giao diện
+- `foryou.zilongdev.tech/k7Qm2xPa`: một lá thư, chỉ có phong bì để ấn, không có chữ giao diện
+- `thu.zilongdev.tech`: tên cũ, giữ để link đã gửi vẫn mở được
 
 Ấn vào giấy: gấp lại. Kéo kính lúp trên tờ thư: phóng to chữ. Ấn ra mặt bàn: tung bụi vàng và lông vũ.
 
-Hai địa chỉ nằm trong `public/js/config.js` và `wrangler.jsonc`.
+Các địa chỉ nằm trong `public/js/config.js` và `wrangler.jsonc`.
 
 ## Đưa lên Cloudflare
 
 1. Mở terminal trong thư mục này, chạy `npx wrangler deploy`.
 2. Trình duyệt mở ra để bạn đăng nhập Cloudflare và cho phép Wrangler.
-3. Wrangler tự tạo kho thư `THU`, đưa trang lên và gắn hai địa chỉ.
+3. Wrangler tự tạo kho thư `THU`, đưa trang lên và gắn các địa chỉ.
 
 Nếu nó hỏi có thay bản ghi DNS đang có không thì dừng lại, trả lời `n` và xem bản ghi đó là gì đã. Không đụng tới MX, TXT, Email Routing và Worker của hệ thống mail. Kho thư là kho KV riêng, không dùng chung D1 của mail.
 
